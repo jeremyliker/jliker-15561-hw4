@@ -1,0 +1,4 @@
+model,rows,train_rows,test_rows,features,train_R2,test_R2,test_MAE,test_RMSE,test_WAPE_%,baseline_MAE,baseline_R2,lookup_rule,lookup_MAE,lookup_R2,cv5_R2_mean,cv5_R2_std,scenario
+Combined daily,1424,996,428,20,0.357,0.389,10.091,13.152,9.893,13.086,-0.001,month x dow,11.078,0.239,0.34,0.035,crimes_gap_excluded
+Monthly,46,32,14,12,0.891,0.757,101.205,138.373,3.229,240.884,-0.009,month,114.012,0.695,0.603,0.246,crimes_gap_excluded
+Day of week,1424,996,428,6,0.138,0.13,11.823,15.692,11.591,13.086,-0.001,dow,11.823,0.13,0.131,0.04,crimes_gap_excluded

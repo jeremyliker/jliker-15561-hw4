@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boston crime by the calendar</title>
+<meta name="claude:search" content="A project report on Boston police incident reports from 2023 to 2026 that uses linear regression to explain daily and monthly incident, crime and shooting counts from the calendar. It shows charts, model metrics, a comparison with a historical-average rule, error handling and limitations. Also called an ML case study, data science write-up or project webpage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm, figure-first analytics report for a class and a police-planning reader
+   IDEA a crime-analysis audit bulletin: finding first, evidence after, caveats beside numbers
+   PICTURE a ladder of test R² bars, one row per scope and calendar view, with the non-AI rule ticked on each
+   COLOUR white ground, ink #101418, slate text, one yellow slab behind the key figure, blue = regression, orange = rule
+   TYPE Manrope 800 for titles and figures, Manrope 400/500 for text
+   LAYOUT title + conclusion + four figures across the top, ladder full width beneath; on phones everything stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--sub:light-dark(#4f5a67,#a9b3bf);--rule:light-dark(#e3e6ea,#2a313a);--panel:light-dark(#f5f7f9,#171c22);--yel:#ffd84a;--blue:light-dark(#257de0,#338ced);--orange:light-dark(#f47230,#e76624);--grey:light-dark(#c9ced5,#4a535e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px);text-wrap:balance;max-width:16ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 14px;max-width:70ch}
+a{color:var(--blue)}
+.lede{font-size:18px;color:var(--ink);max-width:62ch;margin-top:16px}
+.sub{color:var(--sub)}
+.small{font-size:14px;color:var(--sub)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav .scroll{display:flex;gap:6px;max-width:1180px;margin:0 auto;padding:8px max(5vw,16px);overflow-x:auto;white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;padding:8px 10px;border-radius:6px}
+nav a:hover,nav a:focus-visible{background:var(--panel)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px 48px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.figs div{background:var(--bg);padding:14px 16px}
+.figs b{display:block;font-size:clamp(26px,3.4vw,36px);font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.figs .key{background:var(--yel);color:#101418}
+.figs .key span{color:#3a3f45}
+.figs span{font-size:14px;color:var(--sub)}
+.ladder{margin-top:34px;border-top:2px solid var(--ink);padding-top:14px}
+.lhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline;margin-bottom:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--sub)}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.group{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.group>h3{margin:4px 0 0;font-size:15px}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 46px;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:18px;background:var(--panel);border-radius:3px}
+.bar{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:0 4px 4px 0}
+.tick{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--orange);border-radius:2px}
+.row .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.axis{display:grid;grid-template-columns:150px 118px minmax(0,1fr) 46px;gap:10px 16px;font-size:13px;color:var(--sub);margin-top:6px}
+.axis div:nth-child(3){display:flex;justify-content:space-between}
+.alt{background:var(--panel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px}
+.tb{grid-template-columns:minmax(0,1fr)}
+.tb ul{columns:2 320px;column-gap:48px;max-width:none}
+.tb li{break-inside:avoid}
+.card{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:16px 18px}
+.alt .card{background:var(--bg)}
+ul{margin:0 0 14px;padding-left:20px;max-width:72ch}
+li{margin-bottom:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.win td{font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}
+.tabs button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--rule);border-radius:6px}
+figcaption{font-size:14px;color:var(--sub);margin-top:8px}
+figure.wide{grid-column:1/-1}
+pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.callout{border-left:4px solid var(--yel);padding:4px 0 4px 16px;margin:6px 0 16px}
+footer{border-top:1px solid var(--rule)}
+@media(max-width:900px){.top,.two{grid-template-columns:minmax(0,1fr)}.gallery{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.group{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:96px minmax(0,1fr) 42px}.axis{grid-template-columns:96px minmax(0,1fr) 42px}.axis div:first-child{display:none}table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--sub);text-align:left}}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="scroll">
+<a href="#problem">Problem</a><a href="#why-ml">Why ML</a><a href="#data">Data</a><a href="#model">Model</a><a href="#evaluation">Evaluation</a><a href="#findings">Findings</a><a href="#non-ai">Non-AI comparison</a><a href="#errors">Error handling</a><a href="#limits">Limitations</a><a href="#conclusions">Conclusions</a><a href="#reproduce">Reproduce</a>
+</div></nav>
+
+<header class="band"><div class="wrap">
+<div class="top">
+<div>
+<h1>The calendar explains Boston's incident volume, not its shootings</h1>
+<p class="lede">Linear regression on 317,245 Boston police incident reports (Jan 2023 to Nov 2026) shows that month, weekday, holidays and trend explain about a third of day-to-day variation in report volume and about two-thirds of monthly totals. On held-out data it beats both the overall average and a hand-built historical-average table. Shootings follow the same calendar pattern (summer and weekends), but they are too rare to predict day by day.</p>
+</div>
+<div class="figs" id="figs"></div>
+</div>
+<div class="ladder">
+<div class="lhead"><h3 style="margin:0">Share of variation explained on unseen data (test R²), by scope and calendar view</h3>
+<div class="legend"><span><i style="background:var(--blue)"></i>Linear regression</span><span><i style="background:var(--orange);width:4px"></i>Non-AI lookup rule</span></div></div>
+<div id="ladder"></div>
+<div class="axis"><div></div><div></div><div><span>0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1</span></div><div></div></div>
+<p class="small" style="margin-top:12px">Random 70/30 train/test split with all observations kept, including the 8–13 March 2024 recording outage. A lookup R² below 0 is drawn at 0. "Day of year" was modelled for shootings only.</p>
+</div>
+</div></header>
+
+<section class="band alt" id="problem"><div class="wrap two">
+<div>
+<h2>The problem: how many incidents should Boston expect, and when?</h2>
+<p>Police departments, emergency services and community violence-prevention groups plan staffing, patrols and outreach weeks or months ahead. They need to know how many incidents to expect on a given day or in a given month, and whether shootings follow a predictable rhythm.</p>
+<p>This project asks one question at three levels: <b>how much of the variation in daily and monthly counts can the calendar explain</b> (month, day of week, day of year, holidays and a long-term trend)? It looks at all incident reports, at crimes only, and at shootings.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Inputs and outputs</h3>
+<ul>
+<li><b>Input:</b> a date, described by its month, weekday, day of year, whether it is a federal holiday or the 1st of the month, and years since January 2023.</li>
+<li><b>Output:</b> the expected number of incident reports, crimes or shootings for that day, or for that month.</li>
+<li><b>Learned from:</b> daily and monthly counts built from the Boston Police Department's incident reports. The "label" is the observed count, so no manual labelling is needed.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="why-ml"><div class="wrap two">
+<div>
+<h2>Why machine learning fits, and what it adds over doing it by hand</h2>
+<p>The question can be answered without AI. A planner can average past counts by month or by weekday in a spreadsheet, and that is exactly the non-AI rule this project tests against. ML improves on it in four ways:</p>
+<ul>
+<li><b>Many effects at once.</b> The regression estimates month, weekday, holiday, 1st-of-month and trend effects together, so each one is measured while holding the others constant. A two-way averages table can't separate them and has to fit 84 cells from limited data.</li>
+<li><b>It generalises instead of memorising.</b> A table of averages for each calendar date fits noise. A smooth learned curve predicts unseen days better (see the comparison section).</li>
+<li><b>It captures trends.</b> Report volume grew about 3% a year. Historical averages lag behind that trend; the model includes it as a feature.</li>
+<li><b>It can be checked.</b> Training on 70% and testing on 30% the model never saw shows how far to trust it, and where it fails.</li>
+</ul>
+</div>
+<div>
+<div class="callout"><p style="margin:0"><b>Is the data right for ML?</b> There are 1,430 days and 47 months of counts, with clear, repeating seasonal and weekly cycles. That is enough rows for a model with 6 to 20 features. Shootings are the exception: about 1.4 per day, so most daily variation is chance. The project reports that honestly rather than overfitting it.</p></div>
+<h3>What it is not</h3>
+<p>This is not a model of <i>who</i> or <i>where</i>. It uses no personal data and no location features, and it should not drive person-level or neighbourhood-level decisions. It describes the timing of reports across the whole city.</p>
+</div>
+</div></section>
+
+<section class="band alt" id="data"><div class="wrap">
+<h2>The data: four years of Boston incident reports, cleaned and enriched</h2>
+<div class="two">
+<div>
+<p><b>Source:</b> <a href="https://data.boston.gov/dataset/crime-incident-reports-august-2015-to-date-source-new-system">Analyze Boston, Crime Incident Reports</a> (Boston Police Department), file <code>Boston_Crime_incident_reports.csv</code>. ZIP codes were added from <a href="https://www.mass.gov/info-details/massgis-data-zip-codes-5-digit-from-here-navteq">MassGIS ZIP code boundaries</a> (Boston boundaries revised against USPS, March 2024).</p>
+<p>317,245 rows × 18 columns, one row per report. 124 offense types, 14 district codes, dates from 1 Jan 2023 to 7 Dec 2026. The original CSV is never modified: every change happens in Python as the file is read.</p>
+<h3>Cleaning steps</h3>
+<ul>
+<li>Dropped <code>OFFENSE_CODE_GROUP</code> and <code>UCR_PART</code> (100% empty) and <code>REPORTING_AREA</code> (incomplete).</li>
+<li>Split <code>OCCURRED_ON_DATE</code> into a date column and a time column.</li>
+<li>Added <code>ZIPCODE</code>: matched 294,249 rows by finding the ZIP boundary each point falls inside, and 21,641 more from the street name (with a confidence score). 1,355 rows remain unmatched.</li>
+<li>Dropped December 2026 (a partial month) from the modelling period.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">Three scopes modelled</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Scope</th><th>Definition</th><th class="n">Reports</th><th class="n">Per day</th></tr></thead><tbody>
+<tr><td data-l="Scope">All incident reports</td><td data-l="Definition">Every report, of any type</td><td class="n" data-l="Reports">315,994</td><td class="n" data-l="Per day">221</td></tr>
+<tr><td data-l="Scope">Crimes only</td><td data-l="Definition">Removes service calls: investigations, medical assists, accidents, towing, lost/found, warrants</td><td class="n" data-l="Reports">145,819</td><td class="n" data-l="Per day">102</td></tr>
+<tr><td data-l="Scope">Shootings</td><td data-l="Definition"><code>SHOOTING = 1</code> (includes shots-fired and ballistics reports)</td><td class="n" data-l="Reports">2,044</td><td class="n" data-l="Per day">1.4</td></tr>
+</tbody></table></div>
+<h3>Data problems found and handled</h3>
+<ul>
+<li><b>Recording outage:</b> 8–13 March 2024 has only 3–20 reports a day, against about 220 normally. Every model was run twice, with those days kept and with them excluded.</li>
+<li><b>1st-of-month spike:</b> about 15% more reports on the 1st, consistent with undated reports being entered as the 1st. A flag for the 1st absorbs it.</li>
+<li><b>Holidays:</b> reports drop about 18% on federal holidays, so holidays are flagged.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="model"><div class="wrap">
+<h2>Model choice: linear regression with calendar features</h2>
+<div class="two">
+<div>
+<p>Each scope gets the same set of ordinary least-squares regressions (scikit-learn <code>LinearRegression</code>). Each one views the calendar differently:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>View</th><th>Rows</th><th>Features</th></tr></thead><tbody>
+<tr><td data-l="View">Combined daily</td><td data-l="Rows">1 per day</td><td data-l="Features">11 month + 6 weekday indicators, holiday, 1st-of-month, trend (20)</td></tr>
+<tr><td data-l="View">Monthly</td><td data-l="Rows">1 per month</td><td data-l="Features">11 month indicators + trend (12)</td></tr>
+<tr><td data-l="View">Day of week</td><td data-l="Rows">1 per day</td><td data-l="Features">6 weekday indicators</td></tr>
+<tr><td data-l="View">Day of year</td><td data-l="Rows">1 per day</td><td data-l="Features">sine and cosine of the day of year, 3 harmonics (6), shootings only</td></tr>
+</tbody></table></div>
+<p class="small" style="margin-top:10px">Month and weekday are indicator (yes/no) columns rather than a single 1–12 or 1–7 number, because crime rises and falls through the year instead of moving in a straight line.</p>
+</div>
+<div>
+<h3 style="margin-top:0">Why linear regression over the alternatives</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Alternative</th><th>Strength</th><th>Why not chosen here</th></tr></thead><tbody>
+<tr><td data-l="Alternative">Random forest / gradient boosting</td><td data-l="Strength">Finds interactions and non-linear effects automatically</td><td data-l="Why not">With 6 to 20 calendar features there is little to discover, it overfits 47 monthly rows, and it gives no readable "+21 crimes in August" effect.</td></tr>
+<tr><td data-l="Alternative">Time-series models (SARIMA, Prophet)</td><td data-l="Strength">Built for forecasting the next period</td><td data-l="Why not">They need a chronological split. The project uses a random split to measure how well the calendar explains counts, not to forecast the future.</td></tr>
+<tr><td data-l="Alternative">Poisson regression</td><td data-l="Strength">Built for counts and never predicts below zero</td><td data-l="Why not">It would suit shootings best. Linear regression was kept so all three scopes are directly comparable; see Limitations.</td></tr>
+</tbody></table></div>
+<p style="margin-top:12px"><b>Trade-off:</b> linear regression gives up some accuracy for coefficients anyone can read and check (for example "Sundays have 18 fewer crimes than Mondays"). For a planning audience, that matters more than a small gain in R².</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="evaluation"><div class="wrap two">
+<div>
+<h2>Evaluation on data the model never saw</h2>
+<ul>
+<li><b>Random 70/30 split</b> (<code>random_state=42</code>): 1,001 training and 429 test days, or 32 and 15 months. The monthly split is stratified, so every calendar month appears in training.</li>
+<li><b>5-fold cross-validation</b> repeats the fit on five different random splits. The spread across them shows how stable each result is.</li>
+<li><b>Two baselines</b> are scored on the same test rows: the training mean, and the non-AI lookup rule.</li>
+</ul>
+<p>Because the split is random, test days are scattered across the whole period. The result measures how well the calendar <i>explains</i> counts, not how well it forecasts next year.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Metrics and why</h3>
+<ul>
+<li><b>R²:</b> the share of variation explained. It is comparable across scopes even though their counts differ by a factor of 100.</li>
+<li><b>MAE:</b> the average miss in reports per day or per month. This is the number a planner would use.</li>
+<li><b>RMSE:</b> like MAE, but penalises big misses more, such as the outage days.</li>
+<li><b>WAPE:</b> total absolute error ÷ total actual count. Used instead of the average percentage error (MAPE), which breaks on days with zero shootings.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="findings"><div class="wrap">
+<h2>Findings: strong seasons and weekly cycles, weak daily predictability for shootings</h2>
+<div class="two tb">
+<div>
+<ul>
+<li><b>Seasonality:</b> crimes run about 19% above January in August and September. Shootings peak in July at about 70% above January. All reports peak more gently, about 13% in September.</li>
+<li><b>Weekdays:</b> report volume is highest on Friday and lowest on Sunday (−16% vs. Monday). <b>Shootings invert this:</b> Saturday averages 1.93 and Sunday 1.75, against 1.13 on Thursday.</li>
+<li><b>Trend:</b> all reports rose about 3% a year while crimes fell slightly (−1%) and shootings fell (636 in 2023, 485, 535, then 388 in Jan–Nov 2026). The growth in volume comes from non-crime service calls.</li>
+<li><b>Monthly totals are easy, single days are hard:</b> adding up a month cancels daily noise, so monthly R² is about twice daily R². Monthly results rest on only 15 test months and swing widely across splits.</li>
+</ul>
+</div>
+<div class="scroll"><table id="metrics" class="stack"></table>
+<p class="small" style="margin-top:8px">All observations kept. Cross-validated R² is the mean ± standard deviation over 5 folds.</p></div>
+</div>
+<h3>Charts by scope</h3>
+<div class="tabs" role="group" aria-label="Choose scope" id="tabs">
+<button type="button" data-s="all_all_obs" aria-pressed="true">All incident reports</button>
+<button type="button" data-s="crimes_all_obs" aria-pressed="false">Crimes only</button>
+<button type="button" data-s="shootings_all_obs" aria-pressed="false">Shootings</button>
+</div>
+<div class="gallery" id="gallery"></div>
+<h3>All three scopes side by side</h3>
+<figure><img src="img/fig9_scenario_comparison.png" alt="Three panels: test R-squared by calendar view for all reports, crimes and shootings; month effects as a percent of an average day; day-of-week effects showing shootings rise on weekends while other reports fall." loading="lazy" width="1780" height="1940"><figcaption>Top: test R² by calendar view. Middle and bottom: month and weekday effects, each scaled by that scope's own daily average so the shapes can be compared.</figcaption></figure>
+</div></section>
+
+<section class="band alt" id="non-ai"><div class="wrap">
+<h2>Against a non-AI approach: the model wins where it combines effects and smooths noise</h2>
+<div class="two tb">
+<div>
+<p>The non-AI rule is what a planner would build in a spreadsheet: for each test row, use the <b>average of training rows with the same calendar key</b>. That means the same month and weekday for daily counts, the same month for monthly totals, the same weekday, or the same calendar date. Both methods are scored on identical test rows.</p>
+<ul>
+<li><b>Combined daily:</b> the regression wins in every scope. For all reports, average error falls from 20.8 to 18.2 per day and R² doubles (0.17 → 0.36), because it adds holidays, the 1st-of-month effect and the trend, and it shares information across cells.</li>
+<li><b>Monthly totals:</b> the lookup ignores the trend. For all reports it explains almost nothing (R² 0.00) while the regression reaches 0.63.</li>
+<li><b>Day of year:</b> averaging each calendar date memorises noise (R² −0.49, worse than guessing the mean). The smooth seasonal curve stays positive.</li>
+<li><b>Day of week:</b> the two are identical. With only weekday indicators, least squares predicts each weekday's training average, which is exactly the lookup.</li>
+</ul>
+</div>
+<div class="scroll"><table id="nonai" class="stack"></table>
+<p class="small" style="margin-top:8px">MAE in reports per day (per month for Monthly). The lowest error in each row is bold.</p></div>
+</div>
+<h3>Where it still fails</h3>
+<ul>
+<li>Single days with shootings: test R² is 0.11 at best. Assuming shootings are rare random events, even a perfect calendar model could reach only about 0.28.</li>
+<li>Unusual days: the March 2024 outage, storms and major events produce the largest misses (see the residual charts).</li>
+<li>Shooting months: test R² of 0.52 looks reasonable, but cross-validated R² is −0.51 ± 1.01, so the result depends on which months land in the test set.</li>
+</ul>
+</div></section>
+
+<section class="band" id="errors"><div class="wrap two">
+<div>
+<h2>How the code handles errors and unexpected input</h2>
+<ul>
+<li><b>Missing file or columns:</b> stops with a plain message naming the file to download or the missing columns, not a stack trace.</li>
+<li><b>Unreadable dates:</b> parsed with <code>errors="coerce"</code>. Bad rows are counted, reported and dropped.</li>
+<li><b>Bad <code>SHOOTING</code> values:</b> anything other than 0/1 is set to 0 and reported.</li>
+<li><b>Impossible coordinates:</b> non-numeric values, or points outside the Boston area (such as 0/0 placeholders), are blanked so they can't receive a wrong ZIP code.</li>
+<li><b>Days with no reports:</b> filled with 0, not dropped.</li>
+<li><b>Empty scope:</b> if a filter leaves no rows, the run stops with a message.</li>
+<li><b>Lookup gaps:</b> a calendar key missing from training falls back to the training mean.</li>
+<li><b>Zero counts:</b> WAPE is used instead of MAPE so a zero-shooting day can't divide by zero.</li>
+</ul>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Data-quality choices recorded in the output</h3>
+<p>Each street-based ZIP code carries <code>ZIP_SOURCE</code> and <code>ZIP_CONFIDENCE</code>. For example, all 5,624 plain "SUDBURY ST" rows got ZIP 02203 with only 0.41 confidence, and the report flags that rather than hiding it. The outage is handled by a command-line switch (<code>--keep-gap</code>), so either choice can be reproduced.</p>
+<p class="small">On the current file all checks pass silently: no bad dates, no invalid shooting values, no out-of-area coordinates.</p>
+</div>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap two">
+<div>
+<h2>Limitations</h2>
+<ul>
+<li><b>Explains, doesn't forecast:</b> with a random split, neighbouring days in training and test resemble each other, so daily scores are slightly optimistic. A chronological split would give an honest forecast score.</li>
+<li><b>Reports are not crimes:</b> counts reflect what was reported and recorded. Policing levels, reporting habits and data-entry practices (the 1st-of-month spike, the outage) all affect them.</li>
+<li><b>The crime definition is a judgment call:</b> the list of excluded non-crime categories affects levels and fit.</li>
+<li><b>Shootings are counts of rare events:</b> a Poisson model would suit them better, and linear predictions can approach zero or go below it.</li>
+</ul>
+</div>
+<div>
+<ul style="margin-top:6px">
+<li><b>Few months:</b> 47 monthly rows (32 for training) make the monthly results unstable, so the cross-validated spread is reported with them.</li>
+<li><b>No weather, events or school calendars:</b> these would likely explain much of what the calendar misses, but they were outside the dataset.</li>
+<li><b>Citywide only:</b> no district or ZIP breakdown was modelled, though the ZIP codes are ready for it.</li>
+<li><b>Responsible use:</b> calendar patterns support staffing and outreach timing. They say nothing about individuals and should not be used to target people or neighbourhoods.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="conclusions"><div class="wrap two">
+<div>
+<h2>Conclusions</h2>
+<p>For <b>incident volume and crime</b>, a simple, readable regression on the calendar is useful. It explains about a third of daily variation and about two-thirds of monthly variation on unseen data, its combined daily and monthly models cut average error by 21 to 48% compared with the overall mean, and beats the hand-built lookup table wherever several effects or a trend matter.</p>
+<p>For <b>shootings</b>, the calendar identifies <i>when</i> risk is higher (July, Saturdays and Sundays, July 5 and holiday nights) but cannot predict <i>how many</i> shootings a given day will have. Use it to time prevention and outreach, not as a daily forecast.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Next steps</h3>
+<ul>
+<li>Add weather and major-event data, and test with a chronological (forecast) split.</li>
+<li>Fit Poisson regression for shootings and compare.</li>
+<li>Model by district or ZIP code to support local planning.</li>
+</ul>
+</div>
+</div></section>
+
+<footer class="band" id="reproduce"><div class="wrap">
+<h2>Reproduce these results</h2>
+<div class="two">
+<div>
+<p>Python 3 with pandas, geopandas, scikit-learn and matplotlib. Put the Analyze Boston CSV and the MassGIS ZIP file (<code>zip_boundaries/zipcodes_nt.zip</code>) in the project folder, then run:</p>
+<pre><code>pip install pandas geopandas scikit-learn matplotlib
+python crime_regression.py --scope all --keep-gap
+python crime_regression.py --scope crimes --keep-gap
+python crime_regression.py --scope shootings --keep-gap
+python compare_scenarios.py
+python build_webpage.py</code></pre>
+</div>
+<div>
+<ul>
+<li><code>boston_crime_analysis.py</code>: loading, input checks, cleaning, ZIP enrichment</li>
+<li><code>crime_regression.py</code>: daily and monthly counts, models, baselines, charts (<code>--scope</code>, <code>--keep-gap</code>)</li>
+<li><code>compare_scenarios.py</code>: cross-scope table and comparison chart</li>
+<li><code>build_webpage.py</code>: copies the charts and metrics into this page</li>
+<li><code>figures/&lt;scope&gt;/model_metrics.csv</code>, <code>coefficients.csv</code>: every number shown here</li>
+</ul>
+<p class="small">Data: City of Boston, Analyze Boston (Open Data Commons PDDL); MassGIS. Course project, 15.561, Fall 2026.</p>
+</div>
+</div>
+</div></footer>
+
+<script id="metrics-data" type="application/json">/*METRICS*/[{"scenario": "all_all_obs", "model": "Combined daily", "rows": 1430, "test_rows": 429, "test_R2": 0.356, "test_MAE": 18.194, "test_RMSE": 27.365, "test_WAPE_%": 8.268, "baseline_MAE": 25.256, "lookup_rule": "month x dow", "lookup_MAE": 20.848, "lookup_R2": 0.167, "cv5_R2_mean": 0.381, "cv5_R2_std": 0.023}, {"scenario": "all_all_obs", "model": "Monthly", "rows": 47, "test_rows": 15, "test_R2": 0.632, "test_MAE": 192.771, "test_RMSE": 230.621, "test_WAPE_%": 2.792, "baseline_MAE": 371.652, "lookup_rule": "month", "lookup_MAE": 316.156, "lookup_R2": 0.004, "cv5_R2_mean": 0.545, "cv5_R2_std": 0.281}, {"scenario": "all_all_obs", "model": "Day of week", "rows": 1430, "test_rows": 429, "test_R2": 0.127, "test_MAE": 21.743, "test_RMSE": 31.866, "test_WAPE_%": 9.881, "baseline_MAE": 25.256, "lookup_rule": "dow", "lookup_MAE": 21.743, "lookup_R2": 0.127, "cv5_R2_mean": 0.16, "cv5_R2_std": 0.034}, {"scenario": "crimes_all_obs", "model": "Combined daily", "rows": 1430, "test_rows": 429, "test_R2": 0.328, "test_MAE": 10.828, "test_RMSE": 14.882, "test_WAPE_%": 10.622, "baseline_MAE": 13.766, "lookup_rule": "month x dow", "lookup_MAE": 11.569, "lookup_R2": 0.206, "cv5_R2_mean": 0.318, "cv5_R2_std": 0.031}, {"scenario": "crimes_all_obs", "model": "Monthly", "rows": 47, "test_rows": 15, "test_R2": 0.695, "test_MAE": 102.888, "test_RMSE": 123.232, "test_WAPE_%": 3.265, "baseline_MAE": 198.129, "lookup_rule": "month", "lookup_MAE": 117.944, "lookup_R2": 0.613, "cv5_R2_mean": 0.463, "cv5_R2_std": 0.258}, {"scenario": "crimes_all_obs", "model": "Day of week", "rows": 1430, "test_rows": 429, "test_R2": 0.091, "test_MAE": 12.536, "test_RMSE": 17.304, "test_WAPE_%": 12.297, "baseline_MAE": 13.766, "lookup_rule": "dow", "lookup_MAE": 12.536, "lookup_R2": 0.091, "cv5_R2_mean": 0.107, "cv5_R2_std": 0.029}, {"scenario": "shootings_all_obs", "model": "Combined daily", "rows": 1430, "test_rows": 429, "test_R2": 0.11, "test_MAE": 0.998, "test_RMSE": 1.381, "test_WAPE_%": 67.76, "baseline_MAE": 1.101, "lookup_rule": "month x dow", "lookup_MAE": 1.076, "lookup_R2": -0.01, "cv5_R2_mean": 0.079, "cv5_R2_std": 0.03}, {"scenario": "shootings_all_obs", "model": "Monthly", "rows": 47, "test_rows": 15, "test_R2": 0.517, "test_MAE": 6.654, "test_RMSE": 8.896, "test_WAPE_%": 15.123, "baseline_MAE": 10.483, "lookup_rule": "month", "lookup_MAE": 9.233, "lookup_R2": 0.118, "cv5_R2_mean": -0.505, "cv5_R2_std": 1.01}, {"scenario": "shootings_all_obs", "model": "Day of year", "rows": 1430, "test_rows": 429, "test_R2": 0.037, "test_MAE": 1.048, "test_RMSE": 1.436, "test_WAPE_%": 71.165, "baseline_MAE": 1.101, "lookup_rule": "doy", "lookup_MAE": 1.306, "lookup_R2": -0.493, "cv5_R2_mean": 0.027, "cv5_R2_std": 0.02}, {"scenario": "shootings_all_obs", "model": "Day of week", "rows": 1430, "test_rows": 429, "test_R2": 0.041, "test_MAE": 1.06, "test_RMSE": 1.433, "test_WAPE_%": 71.983, "baseline_MAE": 1.101, "lookup_rule": "dow", "lookup_MAE": 1.06, "lookup_R2": 0.041, "cv5_R2_mean": 0.03, "cv5_R2_std": 0.024}]/*END*/</script>
+<script>
+{
+const M = JSON.parse(document.getElementById('metrics-data').textContent.replace(/\/\*[A-Z]+\*\//g,''));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SC = [['all_all_obs','All incident reports'],['crimes_all_obs','Crimes only'],['shootings_all_obs','Shootings']];
+const VIEWS = ['Combined daily','Day of week','Day of year','Monthly'];
+const get = (s, v) => M.find(r => r.scenario === s && r.model === v);
+const f = (x, d) => Number(x).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const dec = s => s.startsWith('shootings') ? 2 : 1;
+
+// key figures
+const cd = get('all_all_obs','Combined daily'), mo = get('all_all_obs','Monthly'), sh = get('shootings_all_obs','Combined daily');
+document.getElementById('figs').innerHTML = [
+  ['317,245', 'incident reports, Jan 2023 to Dec 2026', ''],
+  [f(cd.test_R2, 2), 'daily test R², all reports (lookup rule: ' + f(cd.lookup_R2, 2) + ')', 'key'],
+  [f(mo.test_R2, 2), 'monthly test R², all reports', ''],
+  [f(sh.test_R2, 2), 'daily test R², shootings: weak', '']
+].map(([b, s, k]) => `<div class="${k}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+
+// R² ladder
+const pct = x => Math.max(0, Math.min(1, x)) * 100;
+document.getElementById('ladder').innerHTML = SC.map(([s, lab]) => {
+  const rows = VIEWS.map(v => get(s, v)).filter(Boolean).map(r =>
+    `<div class="row"><span>${esc(r.model)}</span><div class="track" title="Regression ${f(r.test_R2,2)} · lookup ${f(r.lookup_R2,2)}"><div class="bar" style="width:${pct(r.test_R2)}%"></div><div class="tick" style="left:calc(${pct(r.lookup_R2)}% - 1px)"></div></div><span class="v">${f(r.test_R2, 2)}</span></div>`).join('');
+  return `<div class="group"><h3>${esc(lab)}</h3><div class="rows">${rows}</div></div>`;
+}).join('');
+
+// metrics table
+const mt = ['Scope','View','Test R²','CV R²','MAE','Baseline MAE','WAPE'];
+document.getElementById('metrics').innerHTML = `<thead><tr>${mt.map((h, i) => `<th class="${i > 1 ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>` +
+  SC.flatMap(([s, lab]) => VIEWS.map(v => get(s, v)).filter(Boolean).map(r => {
+    const c = [lab, r.model, f(r.test_R2, 2), f(r.cv5_R2_mean, 2) + ' ± ' + f(r.cv5_R2_std, 2), f(r.test_MAE, dec(s)), f(r.baseline_MAE, dec(s)), f(r['test_WAPE_%'], 1) + '%'];
+    return `<tr>${c.map((x, i) => `<td class="${i > 1 ? 'n' : ''}" data-l="${mt[i]}">${esc(x)}</td>`).join('')}</tr>`;
+  })).join('') + '</tbody>';
+
+// non-AI table
+const nt = ['Scope','View','Training mean','Lookup rule','Regression'];
+document.getElementById('nonai').innerHTML = `<thead><tr>${nt.map((h, i) => `<th class="${i > 1 ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>` +
+  SC.flatMap(([s, lab]) => VIEWS.map(v => get(s, v)).filter(Boolean).map(r => {
+    const vals = [r.baseline_MAE, r.lookup_MAE, r.test_MAE], best = Math.min(...vals);
+    const rule = {'month x dow': 'month × weekday', 'month': 'month', 'dow': 'weekday', 'doy': 'calendar date'}[r.lookup_rule] || r.lookup_rule;
+    const cells = vals.map((x, i) => `<td class="n" data-l="${nt[i + 2]}">${Math.abs(x - best) < 1e-9 ? '<b>' + f(x, dec(s)) + '</b>' : f(x, dec(s))}${i === 1 ? ' <span class="small">(' + esc(rule) + ')</span>' : ''}</td>`).join('');
+    return `<tr><td data-l="Scope">${esc(lab)}</td><td data-l="View">${esc(r.model)}</td>${cells}</tr>`;
+  })).join('') + '</tbody>';
+
+// chart gallery
+const FIGS = [
+  ['fig1_daily_over_time', 'Daily counts with a 30-day average. The March 2024 dip is the recording outage.', true],
+  ['fig3_month_and_weekday_effects', 'Combined daily model: month effects vs. January and weekday effects vs. Monday.', true],
+  ['fig2_monthly_train_test', 'Monthly totals, coloured by random train/test membership.', false],
+  ['fig7_day_of_week', 'Day-of-week model: mean per weekday with 95% confidence interval.', false],
+  ['fig8_day_of_year', 'Day-of-year model: smooth seasonal curve against the average for each calendar date.', true],
+  ['fig4_actual_vs_predicted', 'Actual vs. predicted on the 30% test set, one panel per view.', true],
+  ['fig6_model_vs_baseline', 'Test MAE: regression vs. predicting the training mean.', true],
+  ['fig5_residuals_over_time', 'Test-set residuals over time: points far from 0 are the model’s misses.', true]
+];
+const gal = document.getElementById('gallery');
+const show = s => {
+  gal.innerHTML = FIGS.filter(([n]) => n !== 'fig8_day_of_year' || s.startsWith('shootings')).map(([n, cap, wide]) =>
+    `<figure class="${wide ? 'wide' : ''}"><img src="img/${s}/${n}.png" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s));
+};
+document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.s); });
+show('all_all_obs');
+}
+</script>
+</body>
+</html>

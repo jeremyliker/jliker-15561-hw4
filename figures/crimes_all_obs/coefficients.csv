@@ -1,0 +1,45 @@
+model,feature,coef
+Combined daily,Feb,6.162
+Combined daily,Mar,2.3481
+Combined daily,Apr,6.168
+Combined daily,May,14.1095
+Combined daily,Jun,12.7582
+Combined daily,Jul,14.9738
+Combined daily,Aug,19.6212
+Combined daily,Sep,19.5284
+Combined daily,Oct,13.9649
+Combined daily,Nov,10.6743
+Combined daily,Dec,3.4002
+Combined daily,Tue,-2.9655
+Combined daily,Wed,-3.6391
+Combined daily,Thu,-5.0315
+Combined daily,Fri,1.6786
+Combined daily,Sat,-11.8451
+Combined daily,Sun,-18.5007
+Combined daily,first_of_month,19.5593
+Combined daily,holiday,-19.9706
+Combined daily,trend_per_year,-1.0337
+Combined daily,intercept,99.3208
+Combined daily,mean_count,101.9713
+Monthly,Feb,-187.7072
+Monthly,Mar,12.4328
+Monthly,Apr,69.0451
+Monthly,May,441.8471
+Monthly,Jun,334.4641
+Monthly,Jul,541.6805
+Monthly,Aug,635.2928
+Monthly,Sep,458.6851
+Monthly,Oct,428.6446
+Monthly,Nov,222.0994
+Monthly,Dec,-0.1888
+Monthly,trend_per_year,-31.5138
+Monthly,intercept,2897.8471
+Monthly,mean_count,3102.5319
+Day of week,Tue,-0.8985
+Day of week,Wed,-1.4905
+Day of week,Thu,-3.0816
+Day of week,Fri,3.585
+Day of week,Sat,-9.8548
+Day of week,Sun,-15.8088
+Day of week,intercept,105.972
+Day of week,mean_count,101.9713
