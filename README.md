@@ -35,12 +35,14 @@ pip install -r requirements.txt
 ### 2. Data
 Both input files are included in this repository, so the results reproduce exactly. They are not edited by any script.
 
+The crime data is stored **zipped** (`Boston_Crime_incident_reports.zip`, 13.7 MB) because the CSV is too large for GitHub's 25 MB browser-upload limit. **You don't need to unzip it:** the scripts use `Boston_Crime_incident_reports.csv` if it's in the folder, and otherwise read the CSV straight from the .zip (pandas reads zipped CSVs directly). Both give identical results.
+
 | File | Source | Notes |
 |---|---|---|
-| `Boston_Crime_incident_reports.csv` (58 MB) | [Analyze Boston: Crime Incident Reports](https://data.boston.gov/dataset/crime-incident-reports-august-2015-to-date-source-new-system), Boston Police Department | Retrieved December 2026. 317,245 rows, 18 columns, incidents from 1 Jan 2023 to 7 Dec 2026. License: Open Data Commons PDDL. |
+| `Boston_Crime_incident_reports.zip` (13.7 MB; holds `Boston_Crime_incident_reports.csv`, 58 MB) | [Analyze Boston: Crime Incident Reports](https://data.boston.gov/dataset/crime-incident-reports-august-2015-to-date-source-new-system), Boston Police Department | Retrieved December 2026. 317,245 rows, 18 columns, incidents from 1 Jan 2023 to 7 Dec 2026. License: Open Data Commons PDDL. |
 | `zip_boundaries/zipcodes_nt.zip` (2.6 MB) | [MassGIS: ZIP Codes (5-Digit) from HERE](https://www.mass.gov/info-details/massgis-data-zip-codes-5-digit-from-here-navteq) ([direct download](https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/shapefiles/state/zipcodes_nt.zip)) | Massachusetts ZIP boundary polygons. Boston boundaries revised against USPS in March 2024. Used to add the `ZIPCODE` column. |
 
-**If the CSV in this repository is not available,** download it directly from Analyze Boston and save it in the project folder as `Boston_Crime_incident_reports.csv`:
+**If the zipped CSV in this repository is not available,** download it directly from Analyze Boston and save it in the project folder as `Boston_Crime_incident_reports.csv`:
 
 - Direct CSV download: <https://data.boston.gov/dataset/6220d948-eae2-4e4b-8723-2dc8e67722a3/resource/b973d8cb-eeb2-4e7e-99da-c92938efc9c0/download/tmpu8d7xj3l.csv>
 - Resource page (use this if the direct link changes): <https://data.boston.gov/dataset/crime-incident-reports-august-2015-to-date-source-new-system/resource/b973d8cb-eeb2-4e7e-99da-c92938efc9c0>
@@ -88,7 +90,7 @@ The webpage uses the three `--keep-gap` runs. The other three runs feed the outa
 
 | File | What it does |
 |---|---|
-| `boston_crime_analysis.py` | Loads the CSV and runs input checks. Drops the empty columns (`OFFENSE_CODE_GROUP`, `UCR_PART`) and `REPORTING_AREA`, and splits `OCCURRED_ON_DATE` into date and time. Adds `ZIPCODE`, `ZIP_SOURCE` and `ZIP_CONFIDENCE`: from Lat/Long by point-in-polygon, otherwise from the street name. Imported by the other scripts. |
+| `boston_crime_analysis.py` | Loads the data (the CSV if present, otherwise the zipped copy) and runs input checks. Drops the empty columns (`OFFENSE_CODE_GROUP`, `UCR_PART`) and `REPORTING_AREA`, and splits `OCCURRED_ON_DATE` into date and time. Adds `ZIPCODE`, `ZIP_SOURCE` and `ZIP_CONFIDENCE`: from Lat/Long by point-in-polygon, otherwise from the street name. Imported by the other scripts. |
 | `crime_regression.py` | Builds daily and monthly counts for one scope. Fits the linear regressions (combined daily, monthly, day of week, and day of year for shootings) on a random 70/30 split, with 5-fold cross-validation. Scores the training-mean baseline and the non-AI lookup rule, then writes the charts and CSVs. |
 | `compare_scenarios.py` | Combines all scenarios into `figures/scenario_comparison.csv` and `figures/fig9_scenario_comparison.png`. |
 | `build_webpage.py` | Copies the charts into `docs/img/` and writes the latest metrics into `docs/index.html`. |

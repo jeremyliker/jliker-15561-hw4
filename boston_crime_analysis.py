@@ -7,6 +7,7 @@ pd.set_option("display.width", 250)
 pd.set_option("display.max_columns", None)
 
 CSV_FILE = "Boston_Crime_incident_reports.csv"
+ZIP_DATA = "Boston_Crime_incident_reports.zip"   # same CSV, zipped (13.7 MB) for GitHub
 
 # Columns to leave out while reading (the CSV file itself is not modified)
 DROP_COLS = ["OFFENSE_CODE_GROUP", "UCR_PART", "REPORTING_AREA"]
@@ -15,21 +16,23 @@ REQUIRED = ["INCIDENT_NUMBER", "OFFENSE_DESCRIPTION", "DISTRICT", "SHOOTING",
             "OCCURRED_ON_DATE", "STREET", "Lat", "Long"]
 
 # --- Input checks: fail with a clear message instead of a stack trace ---------
-if not os.path.exists(CSV_FILE):
-    sys.exit(f"Data file not found: {CSV_FILE}. Download it from Analyze Boston "
+# Use the CSV if present, otherwise the zipped copy (pandas reads the .zip directly)
+DATA_FILE = CSV_FILE if os.path.exists(CSV_FILE) else ZIP_DATA
+if not os.path.exists(DATA_FILE):
+    sys.exit(f"Data file not found: {CSV_FILE} or {ZIP_DATA}. Download it from Analyze Boston "
              "(Crime Incident Reports) into this folder:\n"
              "  direct CSV: https://data.boston.gov/dataset/6220d948-eae2-4e4b-8723-2dc8e67722a3/"
              "resource/b973d8cb-eeb2-4e7e-99da-c92938efc9c0/download/tmpu8d7xj3l.csv\n"
              "  page:       https://data.boston.gov/dataset/crime-incident-reports-august-2015-"
              "to-date-source-new-system/resource/b973d8cb-eeb2-4e7e-99da-c92938efc9c0")
 df = pd.read_csv(
-    CSV_FILE,
+    DATA_FILE,
     usecols=lambda col: col not in DROP_COLS,
     low_memory=False,
 )
 missing = [c for c in REQUIRED if c not in df.columns]
 if missing:
-    sys.exit(f"{CSV_FILE} is missing required columns: {missing}")
+    sys.exit(f"{DATA_FILE} is missing required columns: {missing}")
 
 # Unparseable dates -> NaT and dropped (reported), instead of crashing the run
 occurred = pd.to_datetime(df["OCCURRED_ON_DATE"], format="ISO8601", errors="coerce")
